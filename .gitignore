@@ -1,5 +1,13 @@
 node_modules/
 build/
 target/
+
+# Native build outputs (napi: `npm run build:release`, `npm run artifacts`)
+*.node
+artifacts/
+
 # Local Pi runtime state
 .atl/
+
+# Local Serena project configuration
+.serena/
