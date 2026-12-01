@@ -1,13 +1,17 @@
 name: CI
-on: push
+on:
+  push:
+  # Validate the dependency-update PR too: that workflow pushes a branch and
+  # opens a pull request, which a push-only trigger never exercises.
+  pull_request:
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 18
+          node-version: 20
       - name: Install dependencies
         run: npm ci
       - name: Install tree-sitter CLI 0.25.x (parser is ABI 15)
@@ -16,14 +20,23 @@ jobs:
         run: |
           tree-sitter test
           tree-sitter parse examples/* --quiet --time
+      # npm ci already builds the native addon, because npm runs its default
+      # `node-gyp rebuild` whenever binding.gyp exists. This step turns that
+      # implicit build into a verified contract: no artifact or an unloadable
+      # addon fails here by name. Note `npm rebuild` does NOT rebuild the root
+      # package's addon, so the assertion is all that belongs here.
+      - name: Verify the Node addon compiles
+        run: |
+          test -f build/Release/tree_sitter_mql5_binding.node
+          node -e "const l = require('./build/Release/tree_sitter_mql5_binding.node'); if (l.name !== 'mql5') { throw new Error('unexpected language name: ' + l.name); }"
 
   regression:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 18
+          node-version: 20
       - name: Install tree-sitter CLI
         run: npm install -g tree-sitter-cli@0.25.10
       - name: Encoding self-test
@@ -34,8 +47,8 @@ jobs:
   go-bindings:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-go@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: 'stable'
       - name: Build Go binding
@@ -46,7 +59,7 @@ jobs:
   rust-bindings:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Check Rust binding
         run: cargo check
