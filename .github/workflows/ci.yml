@@ -1,9 +1,16 @@
 name: CI
 on:
   push:
-  # Validate the dependency-update PR too: that workflow pushes a branch and
-  # opens a pull request, which a push-only trigger never exercises.
+  # Human-authored pull requests get CI. The branch the dependency-update
+  # workflow pushes with the default GITHUB_TOKEN does not start workflow runs
+  # (GitHub's recursion prevention), so that bot PR stays unvalidated here.
   pull_request:
+# A branch opened as a pull request fires both events for the same commit. One
+# group per branch keeps a single run; only pull_request cancels a run in
+# flight, so a push to main is never killed by a newer one.
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
