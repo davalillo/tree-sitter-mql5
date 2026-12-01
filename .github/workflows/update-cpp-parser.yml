@@ -33,9 +33,20 @@ jobs:
           # mql5 grammar still fails one test: c/declarations.txt :: Typedefs).
           cp tree-sitter-cpp/test/corpus/*.txt test/corpus/
           npm test
+      - name: Restore the shared corpus
+        # The tests borrow upstream C++ corpus files; without this restore the
+        # pull request would commit them as if they were ours.
+        run: |
+          git restore --source=HEAD --staged --worktree -- test/corpus
+          git clean -fdq -- test/corpus
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v8
         with:
+          # Only the dependency and generated-parser changes belong in the PR.
+          add-paths: |
+            package.json
+            package-lock.json
+            src/
           body: Update dependencies and regenerate CPP parser
           branch: update-cpp-parser
           commit-message: Update dependencies and regenerate CPP parser
