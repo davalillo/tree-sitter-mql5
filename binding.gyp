@@ -12,7 +12,9 @@
         "src/scanner.c"
       ],
       "cflags_c": [
-        "-std=c99",
+        # src/scanner.c uses C11 `static_assert`; with -std=c99 it degrades to an
+        # implicit function declaration, which GCC 14+ rejects outright.
+        "-std=c17",
       ]
     }
   ]
