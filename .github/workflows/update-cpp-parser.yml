@@ -1,7 +1,7 @@
 name: Update Dependencies
 on:
   schedule:
-    - cron: "0 6 * * MON" # every monday at midnight
+    - cron: "0 6 * * MON" # every Monday at 06:00 UTC
   workflow_dispatch:
 permissions:
   contents: write # push the update-cpp-parser branch
@@ -10,14 +10,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - name: Install dependencies
         run: npm ci
-      - name: Update CPP parser
-        run: npm update tree-sitter-cpp
+      - name: Update dependencies
+        # Stays inside the semver ranges declared in package.json: a new major of
+        # tree-sitter-cli changes the generated parser ABI, so it is a deliberate
+        # manual bump, not a weekly one.
+        run: npm update tree-sitter-cpp tree-sitter-cli
       - name: Regenerate Source Files
         run: npm run generate
       - name: Install parser sources (node-gyp)
@@ -31,9 +34,9 @@ jobs:
           cp tree-sitter-cpp/test/corpus/*.txt test/corpus/
           npm test
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           body: Update dependencies and regenerate CPP parser
           branch: update-cpp-parser
           commit-message: Update dependencies and regenerate CPP parser
-          title: Update CPP parser
+          title: Update dependencies
