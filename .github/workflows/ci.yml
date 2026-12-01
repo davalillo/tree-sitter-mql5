@@ -20,13 +20,26 @@ jobs:
         with:
           node-version: 20
       - name: Install dependencies
-        run: npm ci
-      - name: Install tree-sitter CLI 0.25.x (parser is ABI 15)
-        run: npm install -g tree-sitter-cli@0.25.10
-      - name: Run tests
+        # tree-sitter-cli's install script fetches its binary once from GitHub
+        # Releases and has no retry of its own, so a CDN hiccup fails the job.
+        # `npm ci` wipes node_modules first, so a retry is safe.
         run: |
-          tree-sitter test
-          tree-sitter parse examples/* --quiet --time
+          for attempt in 1 2 3; do
+            if npm ci; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "npm ci failed (attempt $attempt of 3), retrying in $((attempt * 10))s"
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "npm ci failed after 3 attempts"
+          exit 1
+      - name: Run tests
+        # Uses the tree-sitter CLI pinned in package-lock.json through
+        # node_modules/.bin, so it is the exact version the parser needs and
+        # the binary is not downloaded a second time.
+        run: npm test
       # npm ci already builds the native addon, because npm runs its default
       # `node-gyp rebuild` whenever binding.gyp exists. This step turns that
       # implicit build into a verified contract: no artifact or an unloadable
@@ -45,7 +58,19 @@ jobs:
         with:
           node-version: 20
       - name: Install tree-sitter CLI
-        run: npm install -g tree-sitter-cli@0.25.10
+        # Same single-shot binary download as the build job, so the same retry.
+        run: |
+          for attempt in 1 2 3; do
+            if npm install -g tree-sitter-cli@0.25.10; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "CLI install failed (attempt $attempt of 3), retrying in $((attempt * 10))s"
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "CLI install failed after 3 attempts"
+          exit 1
       - name: Encoding self-test
         run: bash test/regression/test-encoding.sh
       - name: Real-corpus regression
